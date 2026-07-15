@@ -12,7 +12,11 @@ class RoleSeeder extends Seeder
     {
         // Create or retrieve the Super Admin role
         $role = Role::query()->firstOrCreate(
-            ['name' => ['en' => 'Super Admin']],
+            ['name' => [
+                'en' => 'Super Admin',
+                'ar' => 'السوبر ادمن',
+                ]
+            ],
             ['guard_name' => 'admin']
         );
 
