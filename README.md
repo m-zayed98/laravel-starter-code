@@ -1,4 +1,4 @@
-# WED API Starter
+# Starter Code For Laravel 12
 
 Laravel 12 API starter with a clean **Repository–Service** architecture, dual authentication (admin + client users), FCM push notifications, Spatie media uploads, roles/permissions, and CMS-style modules (blogs, contact, settings).
 
