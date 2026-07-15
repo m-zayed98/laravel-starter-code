@@ -22,7 +22,7 @@ class RoleResource extends JsonResource
             'is_active'   => $this->is_active,
             'created_at'  => $this->created_at->format('Y-m-d H:i'),
             'updated_at'  => $this->updated_at->format('Y-m-d H:i'),
-            'permissions' => PermissionResource::collection($this->permissions),
+            'permissions' => PermissionResource::collection($this->whenLoaded('permissions')),
         ];
     }
 }
