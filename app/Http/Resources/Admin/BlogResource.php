@@ -37,7 +37,7 @@ class BlogResource extends JsonResource
             'image_alt_ar'       => $this->getTranslation('image_alt', 'ar'),
             'image_alt_en'       => $this->getTranslation('image_alt', 'en'),
             'is_active'          => $this->is_active,
-            'comments'           => $this->whenLoaded('comments' , CommentResource::collection($this->comments)),
+            'comments'           => $this->whenLoaded('comments' , CommentResource::collection($this->whenLoaded('comments'))),
             'created_at'         => $this->created_at?->format('Y-m-d H:i'),
             'updated_at'         => $this->updated_at?->format('Y-m-d H:i'),
         ];
