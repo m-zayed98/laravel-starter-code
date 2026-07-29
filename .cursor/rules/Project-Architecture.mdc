@@ -2,62 +2,226 @@
 alwaysApply: true
 ---
 
----
-inclusion: always
----
 # Project Architecture & Coding Rules
- 
+
 You MUST strictly follow these rules when generating or modifying code in this project.
- 
-## 1. Architecture
- 
-- The project follows the Repository-Service Pattern.
-- Business logic MUST reside in the Service layer.
-- Controllers must remain thin and should only handle request/response.
-## 2. Controllers
- 
+
+---
+
+## 1. Architecture Overview
+
+- This is a **Laravel API** project following the **Repository-Service Pattern**.
+- The flow is: **Controller → Service → Repository → Model**.
+- Business logic MUST reside in the **Service** layer.
+- Controllers must remain thin and only handle request/response.
+- The project uses **Spatie Laravel Settings** for key-value settings.
+- Authentication uses **Laravel Sanctum** with OTP and password login strategies.
+
+## 2. Project Structure
+
+```
+app/
+├── Auth/Login/            # Login strategy pattern (OTP, Password)
+├── Console/Commands/      # Artisan commands (e.g. GenerateEntity)
+├── Enums/                 # PHP 8.1+ backed enums
+├── Exports/               # Export classes (e.g. UsersExport)
+├── Facades/               # Custom facades (ApiResponse, MediaUpload)
+├── Http/
+│   ├── Controllers/Api/
+│   │   ├── BaseApiController.php   # Abstract CRUD controller
+│   │   ├── BaseAuthController.php  # Abstract auth controller
+│   │   ├── Admin/                  # Admin panel endpoints
+│   │   ├── Client/                 # Public client endpoints
+│   │   ├── User/                   # Authenticated user endpoints
+│   │   └── Notification/           # Notification endpoints
+│   ├── Filters/            # Query filter classes (BaseFilters pattern)
+│   ├── Middleware/          # Custom middleware
+│   ├── Requests/           # Form request validation classes
+│   └── Resources/          # API resources (per actor: Admin, Client, User)
+├── Jobs/                   # Queued jobs
+├── Mail/                   # Mailable classes
+├── Models/                 # Eloquent models
+├── Notifications/          # Notification classes
+├── Providers/              # Service providers (Repository bindings, etc.)
+├── Repositories/
+│   ├── BaseRepository.php          # Abstract base with shared query logic
+│   ├── Contracts/                  # Repository interfaces
+│   └── DTOs/                       # Data transfer objects (QueryOptions)
+├── Rules/                  # Custom validation rules
+├── Services/
+│   ├── BaseModelService.php        # Abstract base service
+│   ├── ApiResponse/                # API response builder
+│   ├── Auth/                       # Auth services with contracts
+│   └── MediaUpload/                # Media upload services with contracts
+├── Settings/               # Spatie Settings classes
+├── Support/                # Helper/utility classes
+└── Traits/                 # Reusable traits (e.g. HasOtps)
+```
+
+## 3. Controllers
+
 - Controllers MUST NOT contain any business logic.
 - Controllers should only:
-  - Validate request data
+  - Validate request data (via Form Requests)
   - Call the appropriate Service method
-  - Return the response
-## 3. Repository Usage
- 
-- Direct interaction with Models is strictly forbidden outside repositories.
+  - Return the response using the `ApiResponse` facade
+- **Standard CRUD controllers** MUST extend `BaseApiController` and define `$modelName`, `$serviceName`, `$resource`, and optionally `$storeRequest`, `$updateRequest`, `$queryOptions`, `$usePermissions`.
+- **Auth controllers** MUST extend `BaseAuthController`.
+- Only override `BaseApiController` methods when the default behavior is insufficient.
+- Use `beforeStore()` / `beforeUpdate()` hooks instead of overriding `store()` / `update()`.
+
+## 4. Services
+
+- All business logic lives here.
+- Services that wrap a model MUST extend `BaseModelService`.
+- Services receive a **Repository Contract** (interface) via constructor injection.
+- Services MUST NOT interact with Models directly — always go through the repository.
+- Keep methods small and focused (single responsibility).
+
+## 5. Repositories
+
+- Direct interaction with Models is **strictly forbidden** outside repositories.
 - ALL database queries must be implemented inside Repository classes.
-- Services must interact only with Repository Interfaces.
+- Repositories MUST extend `BaseRepository` and implement their corresponding Contract.
+- Services must interact only with Repository **Contracts** (interfaces).
 - If a needed query does not exist:
-  - Add a new method to the Repository Interface
-  - Implement it in the Concrete Repository.
-## 4. Model Restrictions
- 
+  1. Add a new method to the Repository Contract (interface).
+  2. Implement it in the Concrete Repository.
+- Repository bindings are registered in `RepositoryServiceProvider`.
+- Use the `QueryOptions` DTO to pass query parameters (relations, pagination, filters).
+
+## 6. Models
+
 - Models must NOT contain query logic.
 - Models should only define:
+  - `$fillable` / `$casts` / `$hidden` attributes
   - Relationships
-  - Attributes
-  - Scopes (if already used in project conventions)
-## 5. Clean Architecture Principles
- 
-All code must follow:
- 
-- SOLID principles
-- Clean Code practices
-- Low coupling and high cohesion
-- Dependency injection via interfaces
-## 6. Media Uploads
- 
-- All media uploads MUST use the MediaUpload facade.
+  - Scopes (only if already used in project conventions)
+- Use `$casts` for attribute casting instead of accessors for simple type conversions.
+
+## 7. Form Requests
+
+- ALL request validation MUST be in dedicated FormRequest classes.
+- Never validate inline in controllers or services.
+- Group requests by actor: `Requests/Admin/`, `Requests/User/`, `Requests/Client/`.
+- Use custom Rule classes (in `app/Rules/`) for reusable validation logic.
+
+## 8. API Resources
+
+- All API responses MUST use JsonResource classes.
+- Resources are grouped by actor: `Resources/Admin/`, `Resources/Client/`, `Resources/User/`.
+- Never return raw models or arrays from controllers.
+
+## 9. Filters
+
+- Use the `BaseFilters` pattern for query filtering on index endpoints.
+- Each filterable entity should have its own Filter class extending `BaseFilters`.
+- Filters are applied through the repository layer.
+
+## 10. Media Uploads
+
+- All media uploads MUST use the `MediaUpload` facade.
 - Do NOT implement custom upload logic.
-## 7. Consistency
- 
+- The underlying implementation uses Spatie Media Library with `InterventionImageProcessor`.
+
+## 11. API Responses
+
+- Always use the `ApiResponse` facade for consistent response formatting.
+- Use `respondWithModel()`, `respondWithCollection()`, `respondWithSuccess()`, etc.
+- Always chain `->send()` at the end.
+- Use `__()` for translatable messages.
+
+## 12. Enums
+
+- Use PHP 8.1+ backed enums (in `app/Enums/`).
+- Enums should be used for fixed sets of values instead of magic strings or constants.
+
+## 13. Localization
+
+- All user-facing strings must be translatable using `__()` or `trans()`.
+- Translation files live in the `lang/` directory.
+- The `SetLocaleFromRequest` middleware handles locale switching.
+
+---
+
+## Laravel Best Practices
+
+### Naming Conventions
+
+- **Controllers**: singular PascalCase + `Controller` suffix (e.g. `BlogController`)
+- **Models**: singular PascalCase (e.g. `Blog`, `ContactMessage`)
+- **Services**: singular PascalCase + `Service` suffix (e.g. `BlogService`)
+- **Repositories**: singular PascalCase + `Repository` suffix (e.g. `BlogRepository`)
+- **Repository Contracts**: singular PascalCase + `RepositoryContract` suffix (e.g. `BlogRepositoryContract`)
+- **Form Requests**: action PascalCase + `Request` suffix (e.g. `StoreBlogRequest`, `UpdateBlogRequest`)
+- **Resources**: singular PascalCase + `Resource` suffix (e.g. `BlogResource`)
+- **Jobs**: descriptive verb + `Job` suffix (e.g. `SendGroupNotificationJob`)
+- **Enums**: singular PascalCase (e.g. `ContactMessageStatus`)
+- **Database**: tables are plural snake_case, columns are snake_case, foreign keys are `{model}_id`.
+
+### Routing
+
+- Use `apiResource()` for standard CRUD routes.
+- Group routes by middleware and prefix.
+- Use route model binding where appropriate.
+
+### Database & Eloquent
+
+- Always use migrations for schema changes.
+- Use seeders and factories for test data.
+- Eager-load relationships to prevent N+1 queries — use `QueryOptions` relations.
+- Never use raw queries unless absolutely necessary.
+- Use database transactions for operations that modify multiple tables.
+
+### Error Handling
+
+- Let Laravel's exception handler manage responses.
+- Use `abort()` or throw specific exceptions for error cases.
+- Use `findOrFail()` / `showOrFail()` instead of manual null checks when a 404 is the desired outcome.
+
+### Security
+
+- Never trust user input — always validate via Form Requests.
+- Use `$fillable` on all models (never use `$guarded = []`).
+- Never commit `.env` or credentials.
+- Use policies/permissions for authorization (this project uses Spatie Permissions).
+
+### Performance
+
+- Use queued jobs for heavy operations (emails, notifications, exports).
+- Cache expensive queries and settings when appropriate.
+- Use pagination for list endpoints (via `QueryOptions`).
+
+---
+
+## Clean Code Rules
+
+- **Single Responsibility**: each class/method should do one thing well.
+- **Small Methods**: methods should be short (ideally under 20 lines). Extract logic into private methods or dedicated classes.
+- **Descriptive Naming**: variable, method, and class names should clearly convey intent. Avoid abbreviations.
+- **No Magic Values**: use enums, constants, or config values instead of hardcoded strings/numbers.
+- **DRY (Don't Repeat Yourself)**: extract shared logic into base classes, traits, or helper services.
+- **Early Returns**: prefer early returns/guard clauses over deeply nested `if-else` blocks.
+- **Type Hints**: use PHP type hints for all method parameters and return types.
+- **Dependency Injection**: always inject dependencies via constructor. Never use `app()` or `resolve()` in services/repositories.
+- **No Dead Code**: remove unused imports, methods, and variables.
+- **Consistent Formatting**: follow PSR-12 coding style.
+
+---
+
+## Consistency
+
 Before implementing any feature:
- 
+
 - Review existing code to understand how similar features are implemented.
 - Follow the existing conventions used in the project.
-## 8. When Uncertain
- 
+- Use `php artisan make:entity` (GenerateEntity command) if available for scaffolding.
+
+## When Uncertain
+
 If you are unsure how something should be implemented:
- 
+
 - Inspect the existing codebase for similar implementations.
 - Follow the established project patterns.
-Violation of these rules is not allowed.
+
+**Violation of these rules is not allowed.**
